@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>로그가드 데모 쇼핑몰</title>
+  <style>
+    :root{font-family:Inter,"Noto Sans KR",system-ui,sans-serif;color:#182230;background:#f5f7fa}
+    *{box-sizing:border-box}body{margin:0}button,a{font:inherit}button{cursor:pointer}
+    header{background:#14213d;color:white}.top{max-width:1080px;margin:auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .brand{font-size:20px;font-weight:800}.brand small{display:block;margin-top:3px;color:#b8c3d9;font-size:13px;font-weight:500}
+    .dashboard{color:white;text-decoration:none;border:1px solid #8795af;border-radius:8px;padding:9px 13px}
+    main{max-width:1080px;margin:auto;padding:34px 24px 60px}.hero h1{margin:0 0 10px;font-size:34px}.hero p{margin:0;color:#526071;font-size:17px}
+    .demo{margin:28px 0;background:#fff;border:1px solid #dfe4ea;border-radius:16px;padding:22px}.demo h2{margin:0 0 7px;font-size:21px}.demo p{margin:0 0 18px;color:#526071}
+    .actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{border:0;border-radius:9px;padding:11px 15px;font-weight:750;background:#e7edf5;color:#24324a}.actions .danger{background:#b4233b;color:white}.actions .latency{background:#9a6700;color:white}.actions button:disabled{opacity:.6;cursor:wait}
+    #status{margin-top:16px;padding:13px 15px;border-radius:9px;background:#eef2f6;color:#344054}.status-ok{background:#e9f8ef!important;color:#17633a!important}.status-warn{background:#fff1f3!important;color:#9b1c31!important}
+    .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0}.flow div{background:#eef3f8;border-radius:10px;padding:15px;color:#344054}.flow strong{display:block;margin-bottom:4px;color:#14213d}.flow span{font-size:14px;color:#667085}
+    .service-demo{margin-top:28px;background:#fff;border:1px solid #dfe4ea;border-radius:14px;padding:0 20px 20px}.service-demo summary{cursor:pointer;padding:20px 0;font-weight:800;font-size:18px}.service-demo summary span{display:block;margin-top:4px;color:#667085;font-weight:500;font-size:14px}.products-head{display:flex;align-items:end;justify-content:space-between;margin:4px 0 14px}.products-head h2{margin:0}.products-head span{color:#667085}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{background:#fff;border:1px solid #dfe4ea;border-radius:14px;padding:20px}.thumb{height:120px;border-radius:10px;background:linear-gradient(135deg,#dbe8f5,#eef3f8);display:grid;place-items:center;font-size:42px}.card h3{margin:17px 0 6px}.meta{display:flex;justify-content:space-between;color:#667085}.price{font-size:21px;font-weight:800;color:#182230;margin:18px 0}.order{width:100%;border:0;border-radius:9px;padding:11px;background:#176b61;color:white;font-weight:750}.order:disabled{opacity:.6}
+    .explain{margin-top:28px;border-left:4px solid #176b61;background:#eaf6f3;padding:17px 19px;color:#344054}.explain strong{display:block;margin-bottom:5px}
+    @media(max-width:720px){.grid,.flow{grid-template-columns:1fr}.top{align-items:flex-start}.hero h1{font-size:28px}.products-head{display:block}.products-head span{display:block;margin-top:5px}}
+  </style>
+</head>
+<body>
+  <header><div class="top"><div class="brand">DEMO SHOP<small>로그가드 수집·탐지 검증용 쇼핑몰</small></div><a class="dashboard" href="http://localhost:3000">로그가드 보기</a></div></header>
+  <main>
+    <section class="hero"><h1>테스트 요청을 발생시키고 탐지 결과를 확인하세요</h1><p>정상·오류·지연 상황을 실제 HTTP 요청으로 만들고 로그가드가 수집·분석하는 과정을 검증합니다.</p></section>
+    <section class="demo" aria-labelledby="demo-title">
+      <h2 id="demo-title">탐지 테스트</h2>
+      <p>정상 요청과 장애 요청을 직접 발생시킨 뒤 로그가드에서 차이를 확인할 수 있습니다.</p>
+      <div class="actions"><button id="normal-test" type="button">정상 요청 테스트</button><button id="fault-test" class="danger" type="button">500 오류 테스트</button><button id="latency-test" class="latency" type="button">응답 지연 테스트</button></div>
+      <div id="status" role="status">테스트를 선택하면 진행 상황이 여기에 표시됩니다.</div>
+    </section>
+    <section class="flow" aria-label="처리 과정"><div><strong>테스트 실행</strong><span>실제 쇼핑몰 요청 생성</span></div><div><strong>로그 수집</strong><span>Nginx와 Collector 처리</span></div><div><strong>이상 탐지</strong><span>규칙과 AI가 지표 분석</span></div><div><strong>결과 확인</strong><span>사건 상세와 보고서 검토</span></div></section>
+    <aside class="explain"><strong>테스트 결과는 즉시 숫자로 꾸며 넣지 않습니다.</strong>쇼핑몰 요청 → Nginx 로그 → Collector → 1분 집계 → 규칙·AI 탐지 순서로 처리되므로 사건 생성까지 약 1~2분 걸릴 수 있습니다.</aside>
+    <details class="service-demo"><summary>일반 사용자 요청 체험<span>상품 조회와 주문은 탐지 대상 서비스가 실제로 동작함을 보여주는 보조 기능입니다.</span></summary><div class="products-head"><h2>상품 목록</h2><span id="product-count">불러오는 중</span></div><section id="products" class="grid" aria-live="polite"></section></details>
+  </main>
+  <script>
+    const names={1:"기계식 키보드",2:"USB-C 허브",3:"모니터 암"};
+    const icons={1:"⌨️",2:"🔌",3:"🖥️"};
+    const status=document.querySelector("#status");
+    const testButtons=[document.querySelector("#normal-test"),document.querySelector("#fault-test"),document.querySelector("#latency-test")];
+    const setStatus=(text,kind="")=>{status.textContent=text;status.className=kind?`status-${kind}`:""};
+    async function loadProducts(){
+      try{
+        const products=await fetch("/api/products").then(r=>{if(!r.ok)throw new Error();return r.json()});
+        document.querySelector("#product-count").textContent=`${products.length}개 상품`;
+        document.querySelector("#products").innerHTML=products.map(p=>`<article class="card"><div class="thumb" aria-hidden="true">${icons[p.id]||"📦"}</div><h3>${names[p.id]||p.name}</h3><div class="meta"><span>재고</span><span>${p.stock}개</span></div><div class="price">${p.price.toLocaleString("ko-KR")}원</div><button class="order" data-id="${p.id}" type="button">주문하기</button></article>`).join("");
+      }catch{document.querySelector("#products").innerHTML="<p>상품을 불러오지 못했습니다.</p>"}
+    }
+    async function order(productId){
+      const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({productId:Number(productId),quantity:1})});
+      if(!response.ok)throw new Error();
+      setStatus("주문이 완료됐습니다. 이 요청도 로그가드에 수집됩니다.","ok");
+    }
+    document.querySelector("#products").addEventListener("click",async event=>{const button=event.target.closest(".order");if(!button)return;button.disabled=true;button.textContent="주문 중…";try{await order(button.dataset.id)}catch{setStatus("주문 처리 중 오류가 발생했습니다.","warn")}finally{button.disabled=false;button.textContent="주문하기"}});
+    async function configureFaults(settings){const response=await fetch("/internal/faults",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(settings)});if(!response.ok)throw new Error("fault configuration failed")}
+    async function runTest(mode){
+      testButtons.forEach(button=>button.disabled=true);
+      const labels={normal:"정상 요청",fault:"500 오류 요청",latency:"응답 지연 요청"};
+      setStatus(`${labels[mode]}을 발생시키는 중입니다…`);
+      try{
+        await configureFaults({orderFailurePercent:mode==="fault"?100:0,globalDelayMs:mode==="latency"?2300:0,inventoryDelayMs:0});
+        const requests=Array.from({length:20},(_,index)=>mode==="fault"
+          ?fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json","X-Demo-Test":mode},body:JSON.stringify({productId:index%3+1,quantity:1})})
+          :fetch(`/api/products/${index%3+1}`,{headers:{"X-Demo-Test":mode}}));
+        const results=await Promise.all(requests);
+        const errors=results.filter(r=>r.status>=500).length;
+        const detail=mode==="latency"?"각 요청에 약 2.3초 지연 적용":`500 오류 ${errors}건`;
+        setStatus(`요청 20건 생성 완료 · ${detail}. 약 1~2분 뒤 로그가드 운영 현황과 사건 목록을 확인하세요.`,mode==="normal"?"ok":"warn");
+      }catch{setStatus("테스트 실행에 실패했습니다. 쇼핑몰이 개발 모드인지 확인하세요.","warn")}
+      finally{await configureFaults({orderFailurePercent:0,globalDelayMs:0,inventoryDelayMs:0}).catch(()=>{});testButtons.forEach(button=>button.disabled=false)}
+    }
+    document.querySelector("#normal-test").addEventListener("click",()=>runTest("normal"));
+    document.querySelector("#fault-test").addEventListener("click",()=>runTest("fault"));
+    document.querySelector("#latency-test").addEventListener("click",()=>runTest("latency"));
+    loadProducts();
+  </script>
+</body>
+</html>

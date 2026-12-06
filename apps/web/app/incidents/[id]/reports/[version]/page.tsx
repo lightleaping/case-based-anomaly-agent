@@ -1,0 +1,27 @@
+import Link from "next/link";
+import PrintButton from "../../../../print-button";
+import {detectorName,isImportantSignal,logImportance,reasonText} from "../../../../incident-explanations";
+
+type Report={id:string;incident_id:string;version:number;generated_at:string;snapshot:{schema_version:string;version:number;generated_at:string;incident:Record<string,unknown>;signals:Record<string,unknown>[];representative_logs:Record<string,unknown>[];notes:Record<string,unknown>[];status_history:Record<string,unknown>[];generative_analysis:null|Record<string,unknown>}};
+const api=()=>process.env.API_INTERNAL_URL??"http://localhost:8080";
+async function load(id:string,version:string):Promise<Report|null>{try{return await fetch(`${api()}/api/v1/incidents/${id}/reports/${version}`,{cache:"no-store"}).then(r=>r.ok?r.json():null)}catch{return null}}
+const text=(value:unknown)=>value===null||value===undefined?"—":String(value);
+const time=(value:unknown)=>value?new Date(String(value)).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"—";
+
+export default async function ReportPage({params}:{params:Promise<{id:string;version:string}>}){
+  const {id,version}=await params;const report=await load(id,version);if(!report)return <main><p>보고서를 찾을 수 없습니다.</p></main>;
+  const s=report.snapshot;const incident=s.incident;const ongoing=incident.status!=="closed";
+  const analysis=s.generative_analysis as null|{validation_status?:string;output?:{observation_summary?:string;cause_candidates?:{title:string;confidence:string;evidence_ids:string[]}[];uncertainty?:string;additional_checks?:string[];manual_actions?:string[]}};
+  return <main className="report-shell"><nav className="report-actions no-print"><Link href={`/incidents/${id}`}>← 사건 상세</Link><PrintButton/></nav>
+    <article className="report-page">{ongoing&&<div className="watermark">조사 진행 중</div>}
+      <header className="report-header"><div><span className="eyebrow">LOGGUARD INCIDENT REPORT</span><h1>{text(incident.title)}</h1><p>사건 {text(incident.id)} · 보고서 버전 {report.version}</p></div><div><strong>{text(incident.severity)}</strong><p>{text(incident.status)}</p></div></header>
+      <section className="report-section"><h2>사건 개요</h2><dl className="report-grid"><div><dt>최초 발생</dt><dd>{time(incident.opened_at)}</dd></div><div><dt>최근 신호</dt><dd>{time(incident.last_signal_at)}</dd></div><div><dt>종료</dt><dd>{time(incident.closed_at)}</dd></div><div><dt>오탐</dt><dd>{incident.false_positive?"예":"아니오"}</dd></div><div><dt>보고서 생성</dt><dd>{time(report.generated_at)}</dd></div><div><dt>스키마</dt><dd>{s.schema_version}</dd></div></dl>{incident.source_kind==="external_evaluation"&&<div className="report-note"><strong>외부 평가 사건 · {incident.injected_fault?"장애 주입 데이터":"공개 평가 데이터"}</strong><p>출처: {text(incident.source_reference)} · 라이선스: {text(incident.source_license)}</p><p>정답 라벨은 사후 평가에만 사용되며 탐지 근거가 아닙니다.</p></div>}</section>
+      <section className="report-section report-table-section"><h2>탐지 근거</h2><p>실제 측정값이 판정 기준을 넘은 핵심 신호를 강조했습니다.</p><table><thead><tr><th>시각</th><th>무엇을 감지했나</th><th>실제 값</th><th>판정 기준</th><th>사람이 이해할 수 있는 판정 이유</th></tr></thead><tbody>{s.signals.length?s.signals.map((row,i)=><tr className={isImportantSignal(row.observed,row.threshold)?"important-row":""} key={i}><td>{time(row.bucket_start)}</td><td>{detectorName(row.detector_key)}<small>{text(row.detector_version)}</small></td><td><strong>{text(row.observed)}</strong></td><td>{text(row.threshold)}</td><td>{reasonText(row.reason,row.detector_key)}</td></tr>):<tr><td colSpan={5}>연결된 탐지 신호가 없습니다.</td></tr>}</tbody></table></section>
+      <section className="report-section report-table-section"><h2>대표 로그</h2><p>붉은색은 서버 오류, 주황색은 2초 이상 걸린 요청입니다.</p><table><thead><tr><th>시각</th><th>요청</th><th>상태</th><th>지연</th><th>Request ID</th></tr></thead><tbody>{s.representative_logs.length?s.representative_logs.map((row,i)=><tr className={logImportance(row.status,row.duration_ms)==="critical"?"critical-row":logImportance(row.status,row.duration_ms)==="warning"?"warning-row":""} key={i}><td>{time(row.occurred_at)}</td><td>{text(row.method)} {text(row.path)}</td><td><strong>{text(row.status)}</strong></td><td>{text(row.duration_ms)} ms</td><td>{text(row.request_id)}</td></tr>):<tr><td colSpan={5}>선정된 대표 로그가 없습니다.</td></tr>}</tbody></table></section>
+      <section className="report-section"><h2>생성형 AI 조사 보조</h2>{analysis?.validation_status==="valid"&&analysis.output?<><p>{analysis.output.observation_summary}</p><h3>가능한 원인 후보</h3><ul>{analysis.output.cause_candidates?.map((c,i)=><li key={i}>{c.title} ({c.confidence}) — 근거 {c.evidence_ids.join(", ")}</li>)}</ul><h3>불확실성</h3><p>{analysis.output.uncertainty}</p><h3>추가 점검 항목</h3><ul>{analysis.output.additional_checks?.map((item,i)=><li key={i}>{item}</li>)}</ul><h3>수동 조치 권고</h3><ul>{analysis.output.manual_actions?.map((item,i)=><li key={i}>{item}</li>)}</ul></>:<p>검증된 생성형 AI 분석이 없습니다. 이 보고서는 탐지 근거만 제공합니다.</p>}</section>
+      <section className="report-section"><h2>조사 메모</h2>{s.notes.length?s.notes.map((row,i)=><div className="report-note" key={i}><strong>{text(row.author)}</strong> · {time(row.created_at)}<p>{text(row.content)}</p></div>):<p>기록된 메모가 없습니다.</p>}</section>
+      <section className="report-section"><h2>상태 변경 이력</h2>{s.status_history.map((row,i)=><p key={i}>{text(row.from_status)} → {text(row.to_status)} · {text(row.changed_by)} · {time(row.changed_at)}</p>)}</section>
+      <footer>이 문서는 생성 시점의 불변 스냅샷입니다. 원인 후보는 확정 진단이 아닙니다.</footer>
+    </article></main>
+}
+

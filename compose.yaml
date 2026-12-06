@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-logguard}
+      POSTGRES_USER: ${POSTGRES_USER:-logguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-logguard_dev}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.jvm
+      args: {MODULE: api}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-logguard}
+      POSTGRES_USER: ${POSTGRES_USER:-logguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-logguard_dev}
+      INGEST_KEY: ${INGEST_KEY:-dev-ingest-key-change-me}
+      INGEST_KEY_SALT: ${INGEST_KEY_SALT:-local-development-only}
+      AI_BASE_URL: http://ai:8000
+      GEN_AI_ENABLED: ${GEN_AI_ENABLED:-false}
+      GEN_AI_BASE_URL: ${GEN_AI_BASE_URL:-https://api.openai.com/v1}
+      GEN_AI_API_KEY: ${GEN_AI_API_KEY:-}
+      GEN_AI_MODEL: ${GEN_AI_MODEL:-gpt-4.1-mini}
+      GEN_AI_TIMEOUT_MS: ${GEN_AI_TIMEOUT_MS:-15000}
+    depends_on:
+      postgres: {condition: service_healthy}
+    ports: ["${API_HOST_PORT:-8080}:8080"]
+  shop:
+    build:
+      context: .
+      dockerfile: Dockerfile.jvm
+      args: {MODULE: shop}
+    environment: {SPRING_PROFILES_ACTIVE: dev}
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["8081:80"]
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx-logs:/var/log/nginx
+    depends_on: [shop]
+  collector:
+    build: {context: ., dockerfile: apps/collector/Dockerfile}
+    environment:
+      LOG_PATH: /var/log/nginx/logguard-access.log
+      CHECKPOINT_PATH: /data/checkpoint.json
+      LOGGUARD_API_URL: http://api:8080
+      INGEST_KEY: ${INGEST_KEY:-dev-ingest-key-change-me}
+    volumes:
+      - nginx-logs:/var/log/nginx:ro
+      - collector-data:/data
+    depends_on: [api, nginx]
+  ai:
+    build: ./apps/ai
+    environment:
+      MODEL_ARTIFACT_DIR: /artifacts
+    volumes:
+      - ./apps/ai/artifacts:/artifacts:ro
+    ports: ["8000:8000"]
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_URL: ${API_PUBLIC_URL:-http://localhost:8080}
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      NEXT_PUBLIC_API_URL: ${API_PUBLIC_URL:-http://localhost:8080}
+    ports: ["3000:3000"]
+    depends_on: [api]
+volumes:
+  postgres-data:
+  nginx-logs:
+  collector-data:
+

@@ -1,0 +1,12 @@
+.git
+.gradle
+.gradle-local
+.venv
+**/build
+**/node_modules
+**/.next
+**/__pycache__
+apps/ai/data
+apps/ai/artifacts/*
+!apps/ai/artifacts/.gitkeep
+

@@ -1,0 +1,32 @@
+spring:
+  application.name: logguard-api
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/logguard}
+    username: ${POSTGRES_USER:logguard}
+    password: ${POSTGRES_PASSWORD:logguard_dev}
+  flyway:
+    locations: classpath:db/migration
+server:
+  port: 8080
+  max-http-request-header-size: 16KB
+spring.servlet.multipart.max-request-size: 2MB
+management.endpoints.web.exposure.include: health,info
+logguard:
+  site-id: ${LOGGUARD_SITE_ID:00000000-0000-0000-0000-000000000001}
+  ingest-key: ${INGEST_KEY:dev-ingest-key-change-me}
+  ingest-key-salt: ${INGEST_KEY_SALT:local-development-only}
+  ai:
+    base-url: ${AI_BASE_URL:http://localhost:8000}
+    connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:1000}
+    read-timeout-ms: ${AI_READ_TIMEOUT_MS:3000}
+    circuit-failures: ${AI_CIRCUIT_FAILURES:3}
+    circuit-open-seconds: ${AI_CIRCUIT_OPEN_SECONDS:30}
+  generative-ai:
+    enabled: ${GEN_AI_ENABLED:false}
+    base-url: ${GEN_AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${GEN_AI_API_KEY:}
+    model: ${GEN_AI_MODEL:gpt-4.1-mini}
+    timeout-ms: ${GEN_AI_TIMEOUT_MS:15000}
+
