@@ -1,28 +1,18 @@
 # LogGuard
 
-**웹서비스 로그의 이상 징후를 발견하고, 운영자가 근거를 확인해 사건을 처리하고 보고서로 남길 수 있게 만든 운영 도구**
+**웹 서비스에 이상 징후가 나타나면 운영자가 관련 로그를 확인하고 원인을 조사해 보고서로 남길 수 있습니다.**
 
-## 한눈에 보기
+5인 졸업 프로젝트에서 팀장을 맡아 AI Agent와 백엔드를 개발했습니다. 마지막 단계에서는 흩어져 있던 탐지 결과와 로그, 조치 내역을 사건별로 묶고 조사 화면과 보고서 기능을 통합했습니다.
 
-| | |
-|---|---|
-| 사용자 | 요청량·오류율·응답 지연을 계속 살펴보고 장애 원인을 조사해야 하는 웹서비스 운영자 |
-| 문제 | 로그, 탐지 결과, 조사 기록이 흩어져 있으면 이상 상황을 발견해도 무엇을 확인하고 어떻게 기록할지 판단하기 어렵습니다. |
-| 제품 | 로그 수집부터 이상 탐지, 사건 생성, 근거 확인, 상태·메모 관리, 버전 보고서까지 하나의 흐름으로 연결합니다. |
-| 역할 | 5인 팀 프로젝트에서 팀 리드와 근거 기반 AI Agent·Backend를 담당했습니다. 마지막 단계에서는 초기 구현을 검토하고 문제 정의, 제품 흐름, 시스템 구조, Backend·AI·Web·테스트를 재설계하며 최종 시스템 구축을 주도했습니다. |
+## 장애 원인을 어떻게 검증하나요?
 
-## 팀 프로젝트의 마지막 단계에서 운영형 제품으로 재설계했습니다
+| 운영자가 확인할 내용 | 구현과 테스트 |
+| --- | --- |
+| AI에 전달한 기록 | 최초 감지 5분 전부터 마지막 감지 5분 후까지 조회합니다. 서버 오류를 우선하고 응답 시간이 긴 순으로 최대 20건을 [선별합니다](https://github.com/lightleaping/case-based-anomaly-agent/blob/6d724e8a149be67b37818d42de399b0c7a0f08c8/apps/api/src/main/kotlin/dev/logguard/api/GenerativeAnalysis.kt#L128). |
+| 근거가 부족한 답변 | [서버가 인용 ID를 대조](https://github.com/lightleaping/case-based-anomaly-agent/blob/6d724e8a149be67b37818d42de399b0c7a0f08c8/apps/api/src/main/kotlin/dev/logguard/api/GenerativeAnalysis.kt#L36)하고 검증에 실패하면 한 번 더 분석합니다. [없는 ID와 단정적인 진단을 거부하는 테스트](https://github.com/lightleaping/case-based-anomaly-agent/blob/6d724e8a149be67b37818d42de399b0c7a0f08c8/apps/api/src/test/kotlin/dev/logguard/api/GenerativeOutputValidatorTest.kt) |
+| 보고서 작성 당시의 판단 | 이후에 조사 메모가 바뀌어도 당시 기록을 확인할 수 있도록 [보고서 버전별로 보존합니다](https://github.com/lightleaping/case-based-anomaly-agent/blob/6d724e8a149be67b37818d42de399b0c7a0f08c8/apps/api/src/main/kotlin/dev/logguard/api/IncidentReport.kt). [원본 변경 후 보존 테스트](https://github.com/lightleaping/case-based-anomaly-agent/blob/6d724e8a149be67b37818d42de399b0c7a0f08c8/apps/api/src/test/kotlin/dev/logguard/api/IncidentReportSnapshotFactoryTest.kt) |
 
-초기 팀 프로젝트는 실행별 파일과 분석 화면을 만드는 데 집중되어, 탐지 이후의 조사와 기록이 하나의 사용 흐름으로 이어지지 않았습니다. 근거 기반 AI Agent·Backend 담당으로서 팀의 초기 구현과 결과를 직접 검토한 뒤, 운영자가 `현재 상태 확인 → 사건 조사 → 판단 기록 → 보고서 공유`를 한 제품 안에서 수행하도록 전체 구조를 다시 설계하고 구현했습니다.
-
-| 발견한 문제 | 제품에 반영한 변화 |
-|---|---|
-| 실행 결과가 파일별로 분리돼 현재 상태를 파악하기 어렵다 | 로그 수집·집계·탐지 결과를 PostgreSQL에 연결하고 운영 현황을 실시간 화면으로 구성 |
-| 탐지 결과만으로 무엇을 확인해야 하는지 알기 어렵다 | 사건별 탐지 근거, 관련 로그, AI 분석과 점검 항목을 한 화면에 연결 |
-| 조사 과정과 판단이 남지 않는다 | 사건 상태, 조사 메모, 오탐 표시와 변경 이력을 사건 단위로 보존 |
-| 보고서가 매번 달라져 당시 판단을 재현하기 어렵다 | 생성 시점의 내용을 고정한 버전 보고서와 A4 인쇄·PDF 저장 제공 |
-
-초기 팀 프로젝트에서는 근거 ID 검증, 장애 재현, 관측과 불확실성 구분 같은 원칙을 선별해 이어받았습니다. 테스트 쇼핑몰과 데이터 흐름, 탐지·사건·조사·보고서 구조는 운영형 제품 흐름에 맞춰 새로 구축했습니다.
+[로그 수집부터 집계·탐지·사건·보고서까지 확인하는 통합 테스트](https://github.com/lightleaping/case-based-anomaly-agent/blob/6d724e8a149be67b37818d42de399b0c7a0f08c8/apps/api/src/test/kotlin/dev/logguard/api/VerticalSlicePostgresTest.kt) · [제품 화면](#제품-화면) · [로컬 실행과 검증](#구조)
 
 ## 발견부터 보고서까지 하나의 흐름으로 만들었습니다
 
@@ -46,7 +36,7 @@ Kotlin 테스트 쇼핑몰
 |---|---|---|
 | ![요청량, 5xx 오류율과 p95 지연을 확인하는 LogGuard 운영 현황](docs/images/logguard-dashboard.png) | ![AI 이상 징후와 탐지 근거를 확인하고 상태를 관리하는 사건 상세](docs/images/logguard-incident.png) | ![탐지 근거와 대표 로그를 담은 사건 보고서](docs/images/logguard-report.png) |
 
-## 제품 판단을 코드로 구현했습니다
+## 주요 설계 결정
 
 | 판단 | 구현 |
 |---|---|
@@ -56,7 +46,7 @@ Kotlin 테스트 쇼핑몰
 | 조사 기록은 이후에도 재현돼야 한다 | 상태 변경, 메모, 오탐과 이력을 보존하고 보고서를 불변 스냅샷으로 버전 관리 |
 | 장애 상황도 반복 검증할 수 있어야 한다 | 고정 seed의 정상·500 오류·지연·트래픽 변화 시나리오와 개발 전용 장애 제어 구성 |
 
-## 기술은 역할과 검증 경계를 분명히 하기 위해 선택했습니다
+## 기술 선택 이유
 
 | 기술 | 선택 이유 |
 |---|---|
